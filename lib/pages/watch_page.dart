@@ -1,9 +1,12 @@
 // lib/page/watch_page.dart
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
 import '../data/watch_data.dart';
 import '../watch/watch_background.dart';
 import '../watch/watch_theme.dart';
+
+const String _watchHeroVideoAsset = 'assets/videos/market/market4.mp4';
 
 class WatchPage extends StatelessWidget {
   final WatchTitle title;
@@ -193,31 +196,9 @@ class _MainWatchColumn extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(28),
                   ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Image.asset(
-                        assetFromPublicPath(selectedEpisode.image),
-                        fit: BoxFit.cover,
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color.fromRGBO(0, 0, 0, 0.06),
-                              Color.fromRGBO(0, 0, 0, 0.18),
-                              Color.fromRGBO(0, 0, 0, 0.36),
-                            ],
-                            stops: [0.0, 0.55, 1.0],
-                          ),
-                        ),
-                      ),
-                      const Center(
-                        child: _HeroPlayButton(),
-                      ),
-                    ],
+                  child: _WatchHeroVideo(
+                    videoAsset: _watchHeroVideoAsset,
+                    fallbackImage: assetFromPublicPath(selectedEpisode.image),
                   ),
                 ),
               ),
@@ -485,6 +466,186 @@ class _MainWatchColumn extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _WatchHeroVideo extends StatefulWidget {
+  final String videoAsset;
+  final String fallbackImage;
+
+  const _WatchHeroVideo({
+    required this.videoAsset,
+    required this.fallbackImage,
+  });
+
+  @override
+  State<_WatchHeroVideo> createState() => _WatchHeroVideoState();
+}
+
+class _WatchHeroVideoState extends State<_WatchHeroVideo> {
+  late final VideoPlayerController _controller;
+  bool _isReady = false;
+  bool _hasError = false;
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = VideoPlayerController.asset(widget.videoAsset);
+    _initVideo();
+  }
+
+  Future<void> _initVideo() async {
+    try {
+      await _controller.setLooping(true);
+      await _controller.setVolume(1.0);
+      await _controller.initialize();
+      await _controller.seekTo(Duration.zero);
+
+      if (!mounted) return;
+      setState(() {
+        _isReady = true;
+        _hasError = false;
+        _isPlaying = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _hasError = true;
+        _isReady = false;
+        _isPlaying = false;
+      });
+    }
+  }
+
+  Future<void> _togglePlay() async {
+    if (!_isReady || !_controller.value.isInitialized) return;
+
+    if (_controller.value.isPlaying) {
+      await _controller.pause();
+      if (!mounted) return;
+      setState(() {
+        _isPlaying = false;
+      });
+    } else {
+      await _controller.play();
+      if (!mounted) return;
+      setState(() {
+        _isPlaying = true;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_hasError) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            widget.fallbackImage,
+            fit: BoxFit.cover,
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.fromRGBO(0, 0, 0, 0.06),
+                  Color.fromRGBO(0, 0, 0, 0.18),
+                  Color.fromRGBO(0, 0, 0, 0.36),
+                ],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+          const Center(
+            child: _HeroPlayButton(),
+          ),
+        ],
+      );
+    }
+
+    if (!_isReady || !_controller.value.isInitialized) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            widget.fallbackImage,
+            fit: BoxFit.cover,
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.fromRGBO(0, 0, 0, 0.06),
+                  Color.fromRGBO(0, 0, 0, 0.18),
+                  Color.fromRGBO(0, 0, 0, 0.36),
+                ],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+          const Center(
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2.2,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return GestureDetector(
+      onTap: _togglePlay,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: _controller.value.size.width,
+              height: _controller.value.size.height,
+              child: VideoPlayer(_controller),
+            ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.fromRGBO(0, 0, 0, 0.06),
+                  Color.fromRGBO(0, 0, 0, 0.18),
+                  Color.fromRGBO(0, 0, 0, 0.36),
+                ],
+                stops: [0.0, 0.55, 1.0],
+              ),
+            ),
+          ),
+          AnimatedOpacity(
+            duration: const Duration(milliseconds: 180),
+            opacity: _isPlaying ? 0 : 1,
+            child: const Center(
+              child: _HeroPlayButton(),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
